@@ -7,7 +7,7 @@ from sklearn.model_selection import train_test_split
 
 from ingest import DB_FILE
 
-FEATURE_COLUMNS = ["hour", "is_failed", "ip_nb_attempts", "ip_nb_usernames", "ip_fail_rate"]
+FEATURE_COLUMNS = ["hour", "is_failed", "ip_recent_fails", "ip_recent_usernames", "is_new_ip_for_user"]
 
 
 def load_features():

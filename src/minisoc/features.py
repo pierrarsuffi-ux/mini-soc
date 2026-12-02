@@ -6,29 +6,28 @@ from ingest import DB_FILE
 
 FEATURES_QUERY = """
 CREATE OR REPLACE TABLE features AS
-WITH ip_stats AS (
-    SELECT
-        source_ip,
-        COUNT(*) AS ip_nb_attempts,
-        COUNT(DISTINCT username) AS ip_nb_usernames,
-        AVG(CASE WHEN event = 'login_failed' THEN 1 ELSE 0 END) AS ip_fail_rate
-    FROM raw_logs
-    GROUP BY source_ip
-)
 SELECT
-    r.timestamp,
-    r.username,
-    r.source_ip,
-    r.event,
-    r.label,
-    EXTRACT(hour FROM r.timestamp) AS hour,
-    CASE WHEN r.event = 'login_failed' THEN 1 ELSE 0 END AS is_failed,
-    s.ip_nb_attempts,
-    s.ip_nb_usernames,
-    s.ip_fail_rate
-FROM raw_logs AS r
-JOIN ip_stats AS s ON r.source_ip = s.source_ip
-ORDER BY r.timestamp
+    timestamp,
+    username,
+    source_ip,
+    event,
+    label,
+    EXTRACT(hour FROM timestamp) AS hour,
+    CASE WHEN event = 'login_failed' THEN 1 ELSE 0 END AS is_failed,
+    COUNT(*) FILTER (WHERE event = 'login_failed') OVER last_5_min AS ip_recent_fails,
+    COUNT(DISTINCT username) OVER last_5_min AS ip_recent_usernames,
+    CASE
+        WHEN ROW_NUMBER() OVER (PARTITION BY username, source_ip ORDER BY timestamp) = 1
+        THEN 1 ELSE 0
+    END AS is_new_ip_for_user
+FROM raw_logs
+WINDOW last_5_min AS (
+    PARTITION BY source_ip
+    ORDER BY timestamp
+    RANGE BETWEEN INTERVAL 5 MINUTES PRECEDING AND CURRENT ROW
+    EXCLUDE CURRENT ROW
+)
+ORDER BY timestamp
 """
 
 
