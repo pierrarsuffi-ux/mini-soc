@@ -1,5 +1,7 @@
 # 🛡️ Mini-SOC
 
+[![CI](https://github.com/pierrarsuffi-ux/mini-soc/actions/workflows/ci.yml/badge.svg)](https://github.com/pierrarsuffi-ux/mini-soc/actions/workflows/ci.yml)
+
 Un mini centre de surveillance de sécurité : il analyse des logs de connexion, détecte les comportements suspects grâce au Machine Learning et permet de poser des questions en langage naturel à un assistant IA.
 
 > 🚧 Projet en cours de construction.
@@ -26,7 +28,8 @@ Ce projet démontre cinq domaines de l'informatique :
 - [x] Tests automatiques (pytest)
 - [x] API web (FastAPI)
 - [x] Assistant IA (RAG + Gemini)
-- [ ] Sécurisation et intégration continue
+- [x] Intégration continue et sécurisation (GitHub Actions, pip-audit, Dependabot)
+- [ ] Conteneur Docker
 
 ## ⚙️ Fonctionnement actuel
 
@@ -121,7 +124,7 @@ python src/minisoc/model.py       # entraîne et évalue le Random Forest
 python src/minisoc/anomaly.py     # lance l'Isolation Forest
 
 pytest                            # lance les tests automatiques
-uvicorn api:app --app-dir src/minisoc --reload   # démarre l'API sur http://127.0.0.1:8000
+uvicorn api:app --app-dir src/minisoc --reload --no-server-header   # démarre l'API sur http://127.0.0.1:8000
 ```
 
 ## 📁 Structure du projet
@@ -138,6 +141,7 @@ mini-soc/
 │   ├── api.py         # API web (FastAPI)
 │   └── assistant.py   # assistant IA (RAG + Gemini)
 ├── tests/             # tests automatiques (pytest)
+├── .github/           # intégration continue (GitHub Actions) et Dependabot
 ├── data/              # données générées (non publiées)
 ├── .env.example       # modèle de configuration (la vraie clé va dans .env, non publié)
 ├── pytest.ini
@@ -152,6 +156,9 @@ mini-soc/
 - **Entrées de l'API validées** et base ouverte **en lecture seule** par l'API.
 - **Clé d'API secrète** : stockée dans `.env` (ignoré par git), jamais dans le code. Seul le modèle `.env.example`, vide, est publié.
 - **Injection de prompt** : les données des logs sont isolées entre balises et traitées comme des données, jamais comme des instructions.
+- **Intégration continue** (GitHub Actions) : à chaque push, les tests sont relancés et **pip-audit** cherche les failles connues dans les dépendances. Le workflow n'a que le droit de lire le code.
+- **Dependabot** propose chaque semaine les mises à jour des dépendances, dont les correctifs de sécurité.
+- **API durcie** : en-têtes de sécurité sur chaque réponse (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`), en-tête `server` masqué (`--no-server-header`), documentation `/docs` désactivable en production (`MINISOC_DOCS=false`).
 - **Rien de sensible sur GitHub** : les données, la base et l'environnement virtuel sont exclus par le `.gitignore`.
 - **Dépendances à version figée** dans `requirements.txt`, pour des installations reproductibles.
 

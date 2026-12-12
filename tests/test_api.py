@@ -16,6 +16,12 @@ def test_health_answers_ok():
     assert response.json() == {"status": "ok"}
 
 
+def test_responses_have_security_headers():
+    response = client.get("/health")
+    assert response.headers["X-Content-Type-Options"] == "nosniff"
+    assert response.headers["X-Frame-Options"] == "DENY"
+
+
 def test_stats_counts_all_events():
     response = client.get("/stats")
     assert response.status_code == 200

@@ -1,9 +1,11 @@
 """API web du Mini-SOC : statistiques, alertes et prédiction en direct."""
 
+import os
 from functools import lru_cache
 
 import duckdb
-from fastapi import FastAPI, HTTPException, Query
+from dotenv import load_dotenv
+from fastapi import FastAPI, HTTPException, Query, Request
 from pydantic import BaseModel, Field
 from sklearn.ensemble import RandomForestClassifier
 
@@ -11,13 +13,32 @@ from assistant import AssistantError, ask_gemini, build_context
 from ingest import DB_FILE
 from model import FEATURE_COLUMNS, load_features
 
+load_dotenv()
+
 ALERT_THRESHOLD = 0.5
+
+# La documentation interactive (/docs) est pratique pour les démos, mais elle révèle
+# le fonctionnement de l'API : on peut la couper en production avec MINISOC_DOCS=false.
+SHOW_DOCS = os.getenv("MINISOC_DOCS", "true").lower() == "true"
 
 app = FastAPI(
     title="Mini-SOC API",
     description="Détection d'attaques sur des logs de connexion SSH.",
     version="0.1.0",
+    docs_url="/docs" if SHOW_DOCS else None,
+    redoc_url="/redoc" if SHOW_DOCS else None,
+    openapi_url="/openapi.json" if SHOW_DOCS else None,
 )
+
+
+@app.middleware("http")
+async def add_security_headers(request: Request, call_next):
+    """Ajoute des en-têtes de sécurité à chaque réponse."""
+    response = await call_next(request)
+    response.headers["X-Content-Type-Options"] = "nosniff"
+    response.headers["X-Frame-Options"] = "DENY"
+    response.headers["Referrer-Policy"] = "no-referrer"
+    return response
 
 
 class Connection(BaseModel):

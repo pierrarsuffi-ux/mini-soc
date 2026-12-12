@@ -1,0 +1,55 @@
+# Intégration continue : à chaque push sur main (et à chaque pull request),
+# GitHub lance les tests et vérifie les failles connues dans les dépendances.
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+# Le workflow n'a besoin que de lire le code : on ne lui donne aucun autre droit.
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    name: Tests
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v5
+
+      - name: Installer Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+          cache: pip
+
+      - name: Installer les dépendances
+        run: pip install -r requirements.txt
+
+      - name: Générer les données de test
+        run: |
+          python src/minisoc/generator.py
+          python src/minisoc/ingest.py
+          python src/minisoc/features.py
+
+      - name: Lancer les tests
+        run: pytest
+
+  security:
+    name: Audit des dépendances
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v5
+
+      - name: Installer Python 3.12
+        uses: actions/setup-python@v6
+        with:
+          python-version: "3.12"
+
+      - name: Chercher les failles connues (pip-audit)
+        run: |
+          pip install pip-audit
+          pip-audit -r requirements.txt

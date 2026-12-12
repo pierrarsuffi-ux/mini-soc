@@ -1,0 +1,13 @@
+# Dependabot : chaque semaine, GitHub vérifie si des dépendances ont une nouvelle version
+# (notamment une correction de sécurité) et propose automatiquement une mise à jour.
+version: 2
+updates:
+  - package-ecosystem: pip
+    directory: "/"
+    schedule:
+      interval: weekly
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
