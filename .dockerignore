@@ -1,0 +1,19 @@
+# Fichiers à ne JAMAIS mettre dans l'image Docker
+
+# Secrets : la clé Gemini est donnée au lancement (--env-file .env), pas dans l'image
+.env
+
+# Environnement local, historique git, CI
+.venv/
+.git/
+.github/
+
+# Fichiers générés (l'image regénère ses propres données)
+data/
+models/
+__pycache__/
+*.pyc
+.pytest_cache/
+
+# Inutiles pour faire tourner l'API
+tests/

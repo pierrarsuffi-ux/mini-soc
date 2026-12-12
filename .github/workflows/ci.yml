@@ -37,6 +37,22 @@ jobs:
       - name: Lancer les tests
         run: pytest
 
+  docker:
+    name: Image Docker
+    runs-on: ubuntu-latest
+    steps:
+      - name: Récupérer le code
+        uses: actions/checkout@v7
+
+      - name: Construire l'image
+        run: docker build -t mini-soc .
+
+      - name: Démarrer le conteneur et vérifier qu'il répond
+        run: |
+          docker run -d --name mini-soc -p 8000:8000 mini-soc
+          sleep 10
+          curl --fail http://127.0.0.1:8000/health
+
   security:
     name: Audit des dépendances
     runs-on: ubuntu-latest

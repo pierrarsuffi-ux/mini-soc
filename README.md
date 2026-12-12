@@ -29,7 +29,7 @@ Ce projet démontre cinq domaines de l'informatique :
 - [x] API web (FastAPI)
 - [x] Assistant IA (RAG + Gemini)
 - [x] Intégration continue et sécurisation (GitHub Actions, pip-audit, Dependabot)
-- [ ] Conteneur Docker
+- [x] Conteneur Docker
 
 ## ⚙️ Fonctionnement actuel
 
@@ -127,6 +127,17 @@ pytest                            # lance les tests automatiques
 uvicorn api:app --app-dir src/minisoc --reload --no-server-header   # démarre l'API sur http://127.0.0.1:8000
 ```
 
+### 🐳 Avec Docker
+
+Une seule commande pour construire l'image (dépendances, données et API compris), puis une pour la lancer :
+
+```bash
+docker build -t mini-soc .
+docker run --rm -p 8000:8000 --env-file .env mini-soc
+```
+
+L'API est alors disponible sur http://127.0.0.1:8000/docs. Le fichier `.env` n'est jamais copié dans l'image (`.dockerignore`) : la clé est seulement transmise au lancement. Dans le conteneur, l'API tourne avec un utilisateur sans privilèges, pas en administrateur.
+
 ## 📁 Structure du projet
 
 ```
@@ -144,6 +155,8 @@ mini-soc/
 ├── .github/           # intégration continue (GitHub Actions) et Dependabot
 ├── data/              # données générées (non publiées)
 ├── .env.example       # modèle de configuration (la vraie clé va dans .env, non publié)
+├── Dockerfile         # recette de l'image Docker
+├── .dockerignore      # fichiers exclus de l'image (dont .env)
 ├── pytest.ini
 ├── requirements.txt
 └── README.md
@@ -156,7 +169,7 @@ mini-soc/
 - **Entrées de l'API validées** et base ouverte **en lecture seule** par l'API.
 - **Clé d'API secrète** : stockée dans `.env` (ignoré par git), jamais dans le code. Seul le modèle `.env.example`, vide, est publié.
 - **Injection de prompt** : les données des logs sont isolées entre balises et traitées comme des données, jamais comme des instructions.
-- **Intégration continue** (GitHub Actions) : à chaque push, les tests sont relancés et **pip-audit** cherche les failles connues dans les dépendances. Le workflow n'a que le droit de lire le code.
+- **Intégration continue** (GitHub Actions) : à chaque push, les tests sont relancés, l'image Docker est construite et démarrée, et **pip-audit** cherche les failles connues dans les dépendances. Le workflow n'a que le droit de lire le code.
 - **Dependabot** propose chaque semaine les mises à jour des dépendances, dont les correctifs de sécurité.
 - **API durcie** : en-têtes de sécurité sur chaque réponse (`X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`), en-tête `server` masqué (`--no-server-header`), documentation `/docs` désactivable en production (`MINISOC_DOCS=false`).
 - **Rien de sensible sur GitHub** : les données, la base et l'environnement virtuel sont exclus par le `.gitignore`.
@@ -164,4 +177,4 @@ mini-soc/
 
 ## 🛠️ Technologies
 
-Python 3.12 · DuckDB · SQL · scikit-learn · FastAPI · pytest · Gemini
+Python 3.12 · DuckDB · SQL · scikit-learn · FastAPI · pytest · Gemini · Docker · GitHub Actions
