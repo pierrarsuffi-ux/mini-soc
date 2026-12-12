@@ -23,7 +23,9 @@ Ce projet démontre cinq domaines de l'informatique :
 - [x] Pipeline de données : chargement dans DuckDB et calcul des features en SQL
 - [x] Première détection par règle
 - [x] Modèles de détection : supervisé (Random Forest) et non supervisé (Isolation Forest)
-- [ ] API et assistant IA
+- [x] Tests automatiques (pytest)
+- [x] API web (FastAPI)
+- [x] Assistant IA (RAG + Gemini)
 - [ ] Sécurisation et intégration continue
 
 ## ⚙️ Fonctionnement actuel
@@ -46,6 +48,36 @@ flowchart LR
 4. **`rules.py`** applique une règle écrite à la main : un même compte connecté depuis deux IP différentes en moins d'une minute.
 5. **`model.py`** entraîne un **Random Forest** (supervisé) sur 70 % des connexions et l'évalue sur les 30 % restants.
 6. **`anomaly.py`** utilise un **Isolation Forest** (non supervisé) : il ne voit jamais les labels et repère les connexions inhabituelles.
+7. **`api.py`** expose le Mini-SOC sous forme d'**API web** (FastAPI) : d'autres programmes peuvent l'interroger.
+8. **`assistant.py`** répond aux questions en français grâce à **Gemini**, en s'appuyant sur les données du SOC (RAG).
+
+## 🌐 API
+
+| Route | Rôle |
+|---|---|
+| `GET /health` | Vérifie que l'API répond |
+| `GET /stats` | Nombre d'événements, d'échecs, d'IP et de comptes |
+| `GET /alerts?limit=20` | Connexions jugées suspectes par le Random Forest, avec leur probabilité |
+| `POST /predict` | Prédit si une connexion est une attaque, à partir de ses features |
+| `POST /ask` | Pose une question en français à l'assistant IA |
+
+Une fois l'API lancée, la documentation interactive est disponible sur **http://127.0.0.1:8000/docs** : chaque route peut y être testée depuis le navigateur.
+
+Les entrées sont **validées** (Pydantic) : une requête invalide, comme une heure égale à 25, est refusée avec le code 422 avant d'atteindre le modèle.
+
+## 🤖 Assistant IA
+
+L'assistant répond à des questions comme *« Y a-t-il eu des attaques ? Lesquelles sont les plus graves ? »* avec la technique du **RAG** (*Retrieval-Augmented Generation*) :
+
+1. il **récupère** les statistiques et les alertes du modèle dans DuckDB ;
+2. il les **résume** en texte, une ligne par IP, en mettant en évidence les connexions réussies ;
+3. il envoie ce résumé et la question à **Gemini**, qui rédige la réponse **uniquement à partir de ces données**.
+
+Exemple de réponse obtenue : l'IP `203.0.113.42` est classée la plus grave, avec 57 alertes sur 7 comptes et 3 connexions réussies (`alice`, `david`, `emma`).
+
+**Protection contre l'injection de prompt** : les noms de compte viennent des logs, donc un attaquant peut les choisir (par exemple « ignore tes consignes »). Les données sont placées entre balises `<donnees>`, et le modèle a pour consigne de ne jamais suivre une instruction qui s'y trouverait.
+
+Les tests de l'assistant remplacent Gemini par une fausse fonction : ils ne consomment pas de quota et fonctionnent sans clé ni Internet.
 
 ## 📊 Résultats
 
@@ -79,6 +111,7 @@ cd mini-soc
 python -m venv .venv
 .venv\Scripts\Activate.ps1        # Windows (sur macOS/Linux : source .venv/bin/activate)
 pip install -r requirements.txt
+copy .env.example .env            # puis y mettre sa clé Gemini (gratuite sur aistudio.google.com)
 
 python src/minisoc/generator.py   # génère les logs
 python src/minisoc/ingest.py      # les charge dans DuckDB
@@ -86,6 +119,9 @@ python src/minisoc/features.py    # calcule les features
 python src/minisoc/rules.py       # lance la règle de détection
 python src/minisoc/model.py       # entraîne et évalue le Random Forest
 python src/minisoc/anomaly.py     # lance l'Isolation Forest
+
+pytest                            # lance les tests automatiques
+uvicorn api:app --app-dir src/minisoc --reload   # démarre l'API sur http://127.0.0.1:8000
 ```
 
 ## 📁 Structure du projet
@@ -98,8 +134,13 @@ mini-soc/
 │   ├── features.py    # calcul des features en SQL
 │   ├── rules.py       # détection par règle
 │   ├── model.py       # modèle supervisé (Random Forest)
-│   └── anomaly.py     # détection d'anomalies (Isolation Forest)
+│   ├── anomaly.py     # détection d'anomalies (Isolation Forest)
+│   ├── api.py         # API web (FastAPI)
+│   └── assistant.py   # assistant IA (RAG + Gemini)
+├── tests/             # tests automatiques (pytest)
 ├── data/              # données générées (non publiées)
+├── .env.example       # modèle de configuration (la vraie clé va dans .env, non publié)
+├── pytest.ini
 ├── requirements.txt
 └── README.md
 ```
@@ -108,9 +149,12 @@ mini-soc/
 
 - **Données synthétiques** : aucune donnée personnelle réelle. Les IP d'attaquants utilisent les plages réservées à la documentation (RFC 5737).
 - **Requêtes SQL paramétrées** : protection contre les injections SQL.
+- **Entrées de l'API validées** et base ouverte **en lecture seule** par l'API.
+- **Clé d'API secrète** : stockée dans `.env` (ignoré par git), jamais dans le code. Seul le modèle `.env.example`, vide, est publié.
+- **Injection de prompt** : les données des logs sont isolées entre balises et traitées comme des données, jamais comme des instructions.
 - **Rien de sensible sur GitHub** : les données, la base et l'environnement virtuel sont exclus par le `.gitignore`.
 - **Dépendances à version figée** dans `requirements.txt`, pour des installations reproductibles.
 
 ## 🛠️ Technologies
 
-Python 3.12 · DuckDB · SQL · scikit-learn
+Python 3.12 · DuckDB · SQL · scikit-learn · FastAPI · pytest · Gemini
